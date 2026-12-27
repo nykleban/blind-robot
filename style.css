@@ -1,0 +1,6 @@
+body { margin: 0; background: #0b0d12; color: #e8ecf3; font: 18px/1.5 system-ui, sans-serif; }
+main { max-width: 800px; margin: 0 auto; padding: 16px; }
+h1 { margin: 0; font-size: 28px; }
+#hint { min-height: 3em; margin: 8px 0; color: #7fe3ff; }
+#controls { color: #9aa4b5; font-size: 16px; }
+canvas { display: block; width: 100%; height: auto; background: #000; border: 1px solid #2a3040; cursor: crosshair; touch-action: manipulation; }
