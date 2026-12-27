@@ -380,5 +380,5 @@ for (let i = 0; i < 4; i++) {
 }
 
 reset();
-getEl("play").focus();
+getEl("play").focus({ preventScroll: true });
 requestAnimationFrame(gameLoop);

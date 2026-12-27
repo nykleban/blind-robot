@@ -1,8 +1,9 @@
 // game texts
 
 const TEXTS = {
-  title: "Blind Spot",
-  intro: "You are a robot in a dark apartment. You have no eyes, only sensors.",
+  title: "If you are a robot - you are blind",
+  intro:
+    "I have a robot vacuum at home, and I got curious. It can't see the apartment the way I do, so how does it know where the walls, the sofa or a glass door are? It turns out each sensor notices something the others miss. I didn't want to just explain this, I wanted you to feel it. So here you become the robot. You see only what its sensors tell you, make its mistakes, and find out why every part is there.",
   intro1: "Click to fire a laser. Every dot is something it hit.",
   intro2: "Drive with these keys.",
   intro3: "Find the exit. Its dots are yellow.",
