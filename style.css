@@ -1,6 +1,277 @@
-body { margin: 0; background: #0b0d12; color: #e8ecf3; font: 18px/1.5 system-ui, sans-serif; }
-main { max-width: 800px; margin: 0 auto; padding: 16px; }
-h1 { margin: 0; font-size: 28px; }
-#hint { min-height: 3em; margin: 8px 0; color: #7fe3ff; }
-#controls { color: #9aa4b5; font-size: 16px; }
-canvas { display: block; width: 100%; height: auto; background: #000; border: 1px solid #2a3040; cursor: crosshair; touch-action: manipulation; }
+@import url("https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap");
+
+* {
+    box-sizing: border-box;
+}
+
+[hidden] {
+    display: none !important;
+}
+
+body {
+    margin: 0;
+    height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    background: #000;
+    color: #efe6d2;
+    font:
+        20px/1.4 "Atkinson Hyperlegible",
+        Verdana,
+        sans-serif;
+}
+
+h1,
+h2,
+p {
+    margin: 0;
+}
+
+h1 {
+    font-size: 20px;
+}
+
+h2 {
+    font-size: 34px;
+}
+
+a {
+    color: #a39a87;
+}
+
+a:hover {
+    color: #efe6d2;
+}
+
+/* shared */
+
+.row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 32px;
+}
+
+.button {
+    min-width: 88px;
+    min-height: 52px;
+    padding: 0 24px;
+    border: 0;
+    border-radius: 8px;
+    background: #ffc400;
+    color: #000;
+    font: inherit;
+    font-weight: bold;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.button:disabled {
+    background: #3a362d;
+    color: #8d8571;
+}
+
+button:focus-visible {
+    outline: 3px solid #efe6d2;
+    outline-offset: 4px;
+}
+
+.keys {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.keys span {
+    margin-left: 6px;
+}
+
+kbd {
+    min-width: 30px;
+    border: 2px solid #efe6d2;
+    border-radius: 5px;
+    color: #efe6d2;
+    font: inherit;
+    font-size: 16px;
+    text-align: center;
+    user-select: none;
+    touch-action: none;
+}
+
+.mouse {
+    width: 22px;
+    height: 32px;
+    border: 2px solid #efe6d2;
+    border-radius: 12px;
+    background: linear-gradient(#ff3b1f, #ff3b1f) 0 0 / 50% 45% no-repeat;
+}
+
+/* game */
+
+header,
+footer {
+    padding: 14px 28px;
+}
+
+header {
+    min-height: 64px;
+}
+
+footer {
+    min-height: 92px;
+    justify-content: space-between;
+}
+
+#hint {
+    flex: 1 1 420px;
+    min-height: 1.4em;
+}
+
+nav button {
+    padding: 4px 10px;
+    border: 0;
+    border-bottom: 3px solid transparent;
+    background: none;
+    color: #a39a87;
+    font: inherit;
+    font-size: 16px;
+    cursor: pointer;
+}
+
+nav button.active {
+    color: #efe6d2;
+    border-color: #ffc400;
+}
+
+#room {
+    width: min(100%, (100dvh - 190px) * 11 / 6);
+    margin: auto;
+    cursor: crosshair;
+    touch-action: none;
+}
+
+#controls,
+#links {
+    color: #a39a87;
+    font-size: 16px;
+}
+
+#controls kbd {
+    cursor: pointer;
+}
+
+#hits {
+    color: #ff3b1f;
+    font-size: 18px;
+}
+
+#result {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 28px;
+    width: 100%;
+}
+
+/* screens */
+
+.screen {
+    position: fixed;
+    inset: 0;
+    overflow: auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: safe center;
+    gap: 32px;
+    padding: 24px;
+    background: #000;
+    text-align: center;
+}
+
+.screen .row {
+    justify-content: center;
+    align-items: stretch;
+}
+
+.lead {
+    max-width: 640px;
+    font-size: 22px;
+}
+
+.step {
+    width: 240px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+}
+
+.step img {
+    width: 100%;
+}
+
+#cards div {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    font-size: 17px;
+}
+
+.card {
+    flex: 1;
+    width: 230px;
+    padding: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    border: 3px solid #4a4538;
+    border-radius: 8px;
+    background: #000;
+    color: #a39a87;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.card b {
+    font-size: 24px;
+    color: #efe6d2;
+}
+
+.card.active {
+    border-color: #ffc400;
+    color: #efe6d2;
+}
+
+.map {
+    width: min(480px, 88vw);
+    color: #a39a87;
+}
+
+.map canvas {
+    width: 100%;
+}
+
+/* adaptation */
+
+@media (pointer: coarse) {
+    #controls kbd {
+        min-width: 48px;
+        line-height: 44px;
+    }
+}
+
+@media (max-width: 640px) {
+
+    header,
+    footer {
+        padding: 12px 16px;
+    }
+
+    #result {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 12px;
+    }
+}

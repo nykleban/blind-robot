@@ -1,151 +1,384 @@
-const canvas = document.getElementById("room");
-const ctx = canvas.getContext("2d");
-const hint = document.getElementById("hint");
+// game logic
 
-const RADIUS = 12; // розмір робота в пікселях
-const SPEED = 130; // пікселів за секунду
+const RADIUS = 16; // robot size
+const SPEED = 170; // cm per second
+const SOUND_SPEED = 900;
+const MAX_HITS = 3; // without bumper
 
-// Стіни - це відрізки від (x1, y1) до (x2, y2)
-const walls = [
-  { x1: 40, y1: 40, x2: 760, y2: 40 },
-  { x1: 40, y1: 460, x2: 760, y2: 460 },
-  { x1: 40, y1: 40, x2: 40, y2: 460 },
-  { x1: 760, y1: 130, x2: 760, y2: 460 },
-  { x1: 250, y1: 40, x2: 250, y2: 330 },
-  { x1: 480, y1: 170, x2: 480, y2: 460 },
-  { x1: 760, y1: 40, x2: 760, y2: 130, exit: true },
-];
+const getEl = (id) => document.getElementById(id);
 
-let robot, dots, beam, shots, won;
-const keys = new Set();
+let levelNum = 0;
+let level = LEVELS[0];
+let allWalls = [];
+let sensors = [];
+let state = "menu"; // menu, play, won, lost
+
+let robot, laserDots, soundDots, hits, waves;
+let beam, beamTime; // laser
+let message, messageTime; // text above robot
+let exitFound, hitCount, hitTimer, waitTime, lidarAngle;
+
+const keys = {};
+const mouse = { x: 500, y: 300, down: false };
+
+// levels
+
+function openLevel(index) {
+  levelNum = index;
+  level = LEVELS[index];
+  sensors = index === 3 ? picked : level.sensors;
+  getEl("intro").hidden = true;
+  getEl("end").hidden = true;
+  getEl("chooser").hidden = index !== 3;
+  for (let i = 0; i < 4; i++) {
+    getEl("nav").children[i].className = i === index ? "active" : "";
+  }
+  reset();
+  if (index === 3)
+    state = "menu"; // wait for pick
+  else startLevel();
+}
 
 function reset() {
-  robot = { x: 100, y: 400 };
-  dots = [];
+  allWalls = makeWalls(level);
+  robot = {
+    x: level.start[0],
+    y: level.start[1],
+    speedX: 0,
+    speedY: 0,
+    angle: 0,
+  };
+  laserDots = [];
+  soundDots = [];
+  hits = [];
+  waves = [];
   beam = null;
-  shots = 0;
-  won = false;
-  hint.textContent = TEXTS.start;
+  beamTime = 0;
+  message = "";
+  messageTime = 0;
+  exitFound = false;
+  hitCount = 0;
+  hitTimer = 0;
+  waitTime = 0;
+  lidarAngle = 0;
+  getEl("result").hidden = true;
+  getEl("controls").hidden = false;
 }
 
-// Де промінь із точки (x, y) у напрямку (dx, dy) перетне стіну.
-// Повертає відстань або null, якщо промінь її не зачепив.
-function rayHit(x, y, dx, dy, w) {
-  const wx = w.x2 - w.x1;
-  const wy = w.y2 - w.y1;
-  const cross = dx * wy - dy * wx;
-  if (Math.abs(cross) < 1e-9) return null; // паралельні
-  const distance = ((w.x1 - x) * wy - (w.y1 - y) * wx) / cross;
-  const along = ((w.x1 - x) * dy - (w.y1 - y) * dx) / cross; // 0..1 - місце на стіні
-  return distance > 0 && along >= 0 && along <= 1 ? distance : null;
+function startLevel() {
+  reset();
+  state = "play";
+  const clicking = sensors.includes("laser") || sensors.includes("sound");
+  getEl("mouse").hidden = !clicking;
+  getEl("mouseText").textContent = levelNum === 0 ? TEXTS.laser : TEXTS.sound;
+  showHitsLeft();
+  getEl("hint").textContent = getTexts().start;
+  getEl("links").innerHTML = "";
+  for (const name of sensors) getEl("links").append(makeLink(name));
 }
 
-function fireLaser(targetX, targetY) {
-  const length = Math.hypot(targetX - robot.x, targetY - robot.y);
-  if (won || length === 0) return;
-  const dx = (targetX - robot.x) / length;
-  const dy = (targetY - robot.y) / length;
+// hits left
+function showHitsLeft() {
+  const left = sensors.includes("bumper") ? TEXTS.noLimit : MAX_HITS - hitCount;
+  getEl("hits").hidden = levelNum < 3;
+  getEl("hits").textContent = TEXTS.hitsLeft + left;
+}
 
-  let nearest = null;
-  for (const wall of walls) {
-    const distance = rayHit(robot.x, robot.y, dx, dy, wall);
-    if (distance !== null && (!nearest || distance < nearest.distance)) {
-      nearest = { distance, wall };
+// level texts
+function getTexts() {
+  if (levelNum < 3) return TEXTS.levels[levelNum];
+  if (!sensors.includes("bumper")) return TEXTS.lidarSound;
+  return sensors.includes("lidar") ? TEXTS.lidarBumper : TEXTS.soundBumper;
+}
+
+function finish(newState) {
+  state = newState;
+  getEl("hint").textContent = "";
+  getEl("controls").hidden = true;
+  getEl("result").hidden = false;
+  if (state === "lost") {
+    getEl("resultText").textContent = TEXTS.lost;
+    getEl("next").textContent = TEXTS.again;
+  } else {
+    getEl("resultText").textContent = getTexts().win;
+    getEl("next").textContent = levelNum === 3 ? TEXTS.finish : TEXTS.next;
+  }
+  getEl("next").focus();
+}
+
+function goNext() {
+  if (state === "lost") openLevel(levelNum);
+  else if (levelNum < 3) openLevel(levelNum + 1);
+  else showEnd();
+}
+
+// final screen
+function showEnd() {
+  const mainCtx = ctx;
+  ctx = getEl("endMap").getContext("2d");
+  ctx.setTransform(1, 0, 0, 1, 50, 0);
+  ctx.clearRect(-50, 0, 1100, 600);
+  drawMap(false);
+  if (exitFound) drawOut();
+  ctx = getEl("endRoom").getContext("2d");
+  ctx.setTransform(1, 0, 0, 1, 50, 0);
+  ctx.clearRect(-50, 0, 1100, 600);
+  drawRoom();
+  drawOut();
+  ctx = mainCtx;
+  state = "menu";
+  getEl("endStats").textContent = TEXTS.endStats + hitCount;
+  getEl("end").hidden = false;
+}
+
+// sensors
+
+// new dot
+function addDot(list, x, y, gap, type, wave) {
+  for (const d of list) {
+    if (Math.abs(d.x - x) < gap && Math.abs(d.y - y) < gap) return;
+  }
+  list.push({ x, y, type, wave });
+  if (type === "exit" && !exitFound) {
+    exitFound = true;
+    getEl("hint").textContent = TEXTS.found;
+  }
+}
+
+function showMessage(text) {
+  message = text;
+  messageTime = 1;
+}
+
+function fireLaser(angle) {
+  const hit = shootRay(robot.x, robot.y, angle, true);
+  if (!hit) return;
+  beam = hit;
+  beamTime = 0.08;
+  addDot(laserDots, hit.x, hit.y, 4, hit.type);
+  return hit;
+}
+
+function fireSound(angle) {
+  const hit = shootSound(robot.x, robot.y, angle);
+  waves.push({ x: robot.x, y: robot.y, angle, radius: 0, hit });
+}
+
+function moveWaves(dt) {
+  for (const w of waves) {
+    w.radius += SOUND_SPEED * dt;
+    const end = w.hit ? w.hit.distance : SOUND_RANGE;
+    if (w.radius < end) continue;
+    w.radius = end;
+    w.done = true;
+    if (w.hit) addDot(soundDots, w.hit.x, w.hit.y, 6, w.hit.type, w);
+    showMessage(w.hit ? Math.round(end) + " cm" : TEXTS.noEcho);
+  }
+  waves = waves.filter((w) => !w.done);
+}
+
+function useSensors(dt) {
+  if (sensors.includes("lidar")) {
+    for (let i = 0; i < 8; i++) {
+      lidarAngle += (3 * dt) / 8;
+      fireLaser(lidarAngle);
     }
   }
-  if (!nearest) return;
 
-  shots++;
-  const dot = {
-    x: robot.x + dx * nearest.distance,
-    y: robot.y + dy * nearest.distance,
-    exit: Boolean(nearest.wall.exit),
-  };
-  dots.push(dot);
-  beam = { x1: robot.x, y1: robot.y, x2: dot.x, y2: dot.y, life: 0.25 };
-  const cm = Math.round(nearest.distance);
-  hint.textContent = dot.exit ? TEXTS.exit(cm) : TEXTS.wall(cm);
-}
+  waitTime -= dt;
+  if (waitTime > 0) return;
+  const mouseAngle = Math.atan2(mouse.y - robot.y, mouse.x - robot.x);
 
-// Найкоротша відстань від точки до стіни
-function distanceToWall(x, y, w) {
-  const wx = w.x2 - w.x1;
-  const wy = w.y2 - w.y1;
-  const t = ((x - w.x1) * wx + (y - w.y1) * wy) / (wx * wx + wy * wy);
-  const k = Math.max(0, Math.min(1, t));
-  return Math.hypot(x - (w.x1 + k * wx), y - (w.y1 + k * wy));
-}
-
-function move(dt) {
-  const held = (...codes) => codes.some((code) => keys.has(code));
-  const dx = held("ArrowRight", "KeyD") - held("ArrowLeft", "KeyA");
-  const dy = held("ArrowDown", "KeyS") - held("ArrowUp", "KeyW");
-  if (won || (!dx && !dy)) return;
-  const step = (SPEED * dt) / Math.hypot(dx, dy);
-  const x = robot.x + dx * step;
-  const y = robot.y + dy * step;
-
-  const touched = walls.find((w) => distanceToWall(x, y, w) < RADIUS);
-  if (!touched) {
-    robot = { x, y };
-  } else if (touched.exit) {
-    won = true;
-    hint.textContent = TEXTS.win(shots);
-  } else {
-    hint.textContent = TEXTS.bump;
+  if (mouse.down && sensors.includes("sound")) {
+    fireSound(mouseAngle);
+    waitTime = 0.25;
+  } else if (mouse.down && sensors.includes("laser")) {
+    const hit = fireLaser(mouseAngle);
+    if (hit) showMessage(Math.round(hit.distance) + " cm");
+    waitTime = 0.09;
   }
 }
 
-function line(s, color, width) {
-  ctx.strokeStyle = color;
-  ctx.lineWidth = width;
-  ctx.beginPath();
-  ctx.moveTo(s.x1, s.y1);
-  ctx.lineTo(s.x2, s.y2);
-  ctx.stroke();
+// movement
+
+function moveRobot(dt) {
+  let dx = 0;
+  let dy = 0;
+  if (keys.KeyA || keys.ArrowLeft) dx -= 1;
+  if (keys.KeyD || keys.ArrowRight) dx += 1;
+  if (keys.KeyW || keys.ArrowUp) dy -= 1;
+  if (keys.KeyS || keys.ArrowDown) dy += 1;
+  if (dx && dy) {
+    dx *= 0.7; // diagonal
+    dy *= 0.7;
+  }
+  if (dx || dy) robot.angle = Math.atan2(dy, dx);
+
+  // smooth start
+  robot.speedX += (dx * SPEED - robot.speedX) * 9 * dt;
+  robot.speedY += (dy * SPEED - robot.speedY) * 9 * dt;
+
+  // x, then y
+  const touchX = checkTouch(robot.x + robot.speedX * dt, robot.y);
+  if (touchX) robot.speedX = 0;
+  else robot.x += robot.speedX * dt;
+
+  const touchY = checkTouch(robot.x, robot.y + robot.speedY * dt);
+  if (touchY) robot.speedY = 0;
+  else robot.y += robot.speedY * dt;
+
+  hitTimer -= dt;
+  const touch = touchX || touchY;
+  if (touch) hitWall(touch);
 }
 
-function circle(x, y, radius, color) {
-  ctx.fillStyle = color;
-  ctx.beginPath();
-  ctx.arc(x, y, radius, 0, Math.PI * 2);
-  ctx.fill();
+function hitWall(touch) {
+  if (touch.type === "exit") {
+    finish("won");
+    return;
+  }
+  const bumper = sensors.includes("bumper");
+  const newHit = hitTimer <= 0; // one hit
+  hitTimer = 0.6;
+
+  if (bumper) addDot(hits, touch.x, touch.y, 5);
+  if (!newHit) return;
+
+  hitCount++;
+  if (bumper) {
+    getEl("hint").textContent = TEXTS.bump;
+    return;
+  }
+  hits.push({ x: touch.x, y: touch.y });
+  getEl("hint").textContent = TEXTS.crash;
+  showHitsLeft();
+  if (hitCount >= MAX_HITS) finish("lost");
 }
 
-function draw() {
-  ctx.clearRect(0, 0, canvas.width, canvas.height);
-  if (won) walls.forEach((w) => line(w, w.exit ? "#5dff9b" : "#59627a", 4)); // світло ввімкнено
-  if (beam) line(beam, "#ff4d6d", 2);
-  dots.forEach((d) => circle(d.x, d.y, 3, d.exit ? "#5dff9b" : "#ff8fa3"));
-  circle(robot.x, robot.y, RADIUS, "#7fe3ff");
-}
+// main loop
 
-let last = performance.now();
-function frame(now) {
-  const dt = Math.min((now - last) / 1000, 0.05); // не стрибати після паузи вкладки
-  last = now;
-  move(dt);
-  if (beam && (beam.life -= dt) <= 0) beam = null;
+let lastTime = 0;
+
+function gameLoop(time) {
+  const dt = Math.min((time - lastTime) / 1000, 0.05);
+  lastTime = time;
+
+  if (state === "play") {
+    useSensors(dt);
+    moveWaves(dt);
+    moveRobot(dt);
+  } else {
+    waves = [];
+    beam = null;
+  }
+
+  beamTime -= dt;
+  if (beamTime <= 0) beam = null;
+  messageTime -= dt;
+  if (messageTime <= 0) message = "";
+
   draw();
-  requestAnimationFrame(frame);
+  requestAnimationFrame(gameLoop);
 }
 
-canvas.addEventListener("pointerdown", (e) => {
-  const box = canvas.getBoundingClientRect();
-  fireLaser(
-    ((e.clientX - box.left) * canvas.width) / box.width,
-    ((e.clientY - box.top) * canvas.height) / box.height
-  );
-});
-addEventListener("keydown", (e) => {
-  if (e.code.startsWith("Arrow")) e.preventDefault();
-  if (e.code === "KeyR" && !e.ctrlKey && !e.metaKey) reset();
-  keys.add(e.code);
-});
-addEventListener("keyup", (e) => keys.delete(e.code));
-addEventListener("blur", () => keys.clear());
+// controls
 
-document.getElementById("title").textContent = TEXTS.title;
-document.getElementById("controls").textContent = TEXTS.controls;
+function moveMouse(e) {
+  mouse.x = (e.offsetX / canvas.clientWidth) * 1100 - 50;
+  mouse.y = (e.offsetY / canvas.clientHeight) * 600;
+}
+canvas.addEventListener("pointermove", moveMouse);
+canvas.addEventListener("pointerdown", (e) => {
+  if (e.button !== 0) return; // left button
+  moveMouse(e);
+  mouse.down = true;
+});
+addEventListener("pointerup", () => (mouse.down = false));
+addEventListener("pointercancel", () => (mouse.down = false));
+
+// no menu
+addEventListener("contextmenu", (e) => {
+  if (state === "play" && e.target.tagName !== "A") e.preventDefault();
+});
+
+addEventListener("keydown", (e) => {
+  if (e.code === "KeyR" && !e.ctrlKey && state !== "menu") startLevel();
+  if (state === "play" && e.code.startsWith("Arrow")) e.preventDefault();
+  keys[e.code] = true;
+});
+addEventListener("keyup", (e) => (keys[e.code] = false));
+
+// lost focus
+addEventListener("blur", () => {
+  mouse.down = false;
+  for (const code in keys) keys[code] = false;
+});
+
+// phone keys
+for (const button of document.querySelectorAll("[data-key]")) {
+  button.addEventListener("pointerdown", () => (keys[button.dataset.key] = true));
+  button.addEventListener("pointerup", () => (keys[button.dataset.key] = false));
+  button.addEventListener("pointerleave", () => (keys[button.dataset.key] = false));
+}
+
+getEl("restart").onclick = startLevel;
+getEl("play").onclick = () => openLevel(0);
+getEl("replay").onclick = () => openLevel(0);
+getEl("next").onclick = goNext;
+getEl("go").onclick = () => {
+  getEl("chooser").hidden = true;
+  startLevel();
+};
+
+// sensor cards
+
+let picked = [];
+
+function makeLink(name) {
+  const sensor = TEXTS.sensors[name === "laser" ? "lidar" : name];
+  const link = document.createElement("a");
+  link.href = sensor.wiki;
+  link.target = "_blank";
+  link.textContent = sensor.question;
+  return link;
+}
+
+function choose(name) {
+  if (picked.includes(name)) picked = picked.filter((n) => n !== name);
+  else picked = [...picked, name].slice(-2); // max two
+  sensors = picked;
+  for (const card of document.querySelectorAll(".card")) {
+    card.classList.toggle("active", picked.includes(card.dataset.sensor));
+  }
+  getEl("go").disabled = picked.length < 2;
+}
+
+for (const name of ["lidar", "sound", "bumper"]) {
+  const sensor = TEXTS.sensors[name];
+  const card = document.createElement("button");
+  card.className = "card";
+  card.dataset.sensor = name;
+  card.innerHTML = `<b>${sensor.name}</b><span>+ ${sensor.good}</span><span>- ${sensor.bad}</span>`;
+  card.onclick = () => choose(name);
+
+  const box = document.createElement("div");
+  box.append(card, makeLink(name));
+  getEl("cards").append(box);
+}
+
+// start
+
+for (const element of document.querySelectorAll("[data-text]")) {
+  element.textContent = TEXTS[element.dataset.text];
+}
+
+for (let i = 0; i < 4; i++) {
+  const button = document.createElement("button");
+  button.textContent = i + 1 + " " + TEXTS.levels[i].name;
+  button.onclick = () => openLevel(i);
+  getEl("nav").append(button);
+}
+
 reset();
-requestAnimationFrame(frame);
+getEl("play").focus();
+requestAnimationFrame(gameLoop);

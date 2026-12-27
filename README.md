@@ -1,6 +1,6 @@
-# blind-robot
+# Blind Spot
 
-[TODO: 1-2 речення своїми словами, про що ця гра]
+A browser game about how robots sense the world. You drive a robot through dark rooms with a laser, ultrasound and a bumper, and find out what each sensor cannot see.
 
 ## Built with
 
@@ -8,14 +8,16 @@ HTML, CSS, JavaScript, Canvas. No libraries.
 
 ## Run
 
-Open `index.html` in a browser. No installation needed.
+Open `index.html` in a browser.
 
 ## Files
 
 - `texts.js` - all on-screen text
-- `main.js` - room, robot, laser
-- `style.css` - page styles
+- `levels.js` - rooms: walls, glass, furniture, sensors
+- `physics.js` - rays, echoes, collisions
+- `draw.js` - everything that is drawn
+- `main.js` - game rules, movement, controls
 
 ## Credits
-
-The starter code was written with help from Claude (AI). [TODO: онови, коли допишеш свою частину]
+- Font: Atkinson Hyperlegible by the Braille Institute, via Google Fonts
+- Optimized and fixed some issues using Claude. Style and colors was also developed by Claude

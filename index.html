@@ -1,19 +1,100 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Blind robot</title>
-  <link rel="stylesheet" href="style.css">
-</head>
-<body>
-  <main>
-    <h1 id="title"></h1>
-    <p id="hint" aria-live="polite"></p>
-    <canvas id="room" width="800" height="500"></canvas>
-    <p id="controls"></p>
-  </main>
-  <script src="texts.js"></script>
-  <script src="main.js"></script>
-</body>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Blind Spot</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+
+  <body>
+    <header class="row">
+      <h1 data-text="title"></h1>
+      <nav id="nav"></nav>
+      <p id="hint"></p>
+    </header>
+
+    <canvas id="room" width="2200" height="1200"></canvas>
+
+    <footer class="row">
+      <div id="controls" class="row">
+        <div class="keys">
+          <kbd data-key="KeyW">W</kbd>
+          <kbd data-key="KeyA">A</kbd>
+          <kbd data-key="KeyS">S</kbd>
+          <kbd data-key="KeyD">D</kbd>
+          <span data-text="drive"></span>
+        </div>
+        <div id="mouse" class="keys">
+          <div class="mouse"></div>
+          <span id="mouseText"></span>
+        </div>
+        <div class="keys">
+          <kbd id="restart">R</kbd>
+          <span data-text="restart"></span>
+        </div>
+        <b id="hits"></b>
+      </div>
+      <div id="result" hidden>
+        <p id="resultText"></p>
+        <button id="next" class="button"></button>
+      </div>
+      <p id="links" class="row"></p>
+    </footer>
+
+    <section id="intro" class="screen">
+      <p class="lead" data-text="intro"></p>
+      <div class="row">
+        <div class="step">
+          <img src="img/laser.svg" alt="" />
+          <div class="mouse"></div>
+          <p data-text="intro1"></p>
+        </div>
+        <div class="step">
+          <img src="img/drive.svg" alt="" />
+          <div class="keys">
+            <kbd>W</kbd>
+            <kbd>A</kbd>
+            <kbd>S</kbd>
+            <kbd>D</kbd>
+          </div>
+          <p data-text="intro2"></p>
+        </div>
+        <div class="step">
+          <img src="img/exit.svg" alt="" />
+          <p data-text="intro3"></p>
+        </div>
+      </div>
+      <button id="play" class="button" aria-label="Play">&#9654;</button>
+    </section>
+
+    <section id="chooser" class="screen" hidden>
+      <p class="lead" data-text="choose"></p>
+      <div id="cards" class="row"></div>
+      <button id="go" class="button" aria-label="Start" disabled>&#9654;</button>
+    </section>
+
+    <section id="end" class="screen" hidden>
+      <h2 data-text="endTitle"></h2>
+      <div class="row">
+        <div class="map">
+          <canvas id="endMap" width="1100" height="600"></canvas>
+          <p data-text="endMap"></p>
+        </div>
+        <div class="map">
+          <canvas id="endRoom" width="1100" height="600"></canvas>
+          <p data-text="endRoom"></p>
+        </div>
+      </div>
+      <p class="lead" data-text="endText"></p>
+      <p id="endStats"></p>
+      <button id="replay" class="button" data-text="replay"></button>
+    </section>
+
+    <script src="texts.js"></script>
+    <script src="levels.js"></script>
+    <script src="physics.js"></script>
+    <script src="draw.js"></script>
+    <script src="main.js"></script>
+  </body>
 </html>
